@@ -755,20 +755,22 @@ export class PgRepo implements Repo {
     playerId: number,
     tactics: unknown,
     seedMmr: number,
+    tacticsSet = false,
   ): Promise<boolean> {
     const rows = await this.exec<{ player_id: number }>(
-      `INSERT INTO registrations (tournament_id, player_id, tactics, seed_mmr)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO registrations (tournament_id, player_id, tactics, tactics_set, seed_mmr)
+       VALUES ($1, $2, $3, $5, $4)
        ON CONFLICT (tournament_id, player_id) DO NOTHING
        RETURNING player_id`,
-      [tournamentId, playerId, JSON.stringify(tactics), seedMmr],
+      [tournamentId, playerId, JSON.stringify(tactics), seedMmr, tacticsSet],
     );
     return rows.length > 0;
   }
 
   async updateRegistrationTactics(tournamentId: number, playerId: number, tactics: unknown): Promise<void> {
+    // The write also flips tactics_set: this is the one explicit choice.
     await this.exec(
-      'UPDATE registrations SET tactics = $3 WHERE tournament_id = $1 AND player_id = $2',
+      'UPDATE registrations SET tactics = $3, tactics_set = true WHERE tournament_id = $1 AND player_id = $2',
       [tournamentId, playerId, JSON.stringify(tactics)],
     );
   }
@@ -782,6 +784,7 @@ export class PgRepo implements Repo {
       tournament_id: Number(r.tournament_id),
       player_id: Number(r.player_id),
       tactics: r.tactics,
+      tactics_set: r.tactics_set === true,
       seed_mmr: Number(r.seed_mmr),
       seed_number: r.seed_number === null ? null : Number(r.seed_number),
     }));
@@ -1014,6 +1017,21 @@ export class PgRepo implements Repo {
       season: Number(r.season),
       defenses: Number(r.defenses),
     }));
+  }
+
+  async topPlayersByWins(limit: number): Promise<{ player_id: number; name: string; wins: number }[]> {
+    // Wins in implemented bouts only: both fighters present, no BYE walkover.
+    const rows = await this.exec<{ player_id: number; name: string; wins: string }>(
+      `SELECT b.winner_id AS player_id, p.name::text AS name, COUNT(*)::text AS wins
+       FROM brackets b
+       JOIN players p ON p.id = b.winner_id
+       WHERE b.is_bye = false AND b.player_a IS NOT NULL AND b.player_b IS NOT NULL
+       GROUP BY b.winner_id, p.name
+       ORDER BY COUNT(*) DESC, p.name ASC
+       LIMIT $1`,
+      [limit],
+    );
+    return rows.map((r) => ({ player_id: Number(r.player_id), name: r.name, wins: Number(r.wins) }));
   }
 }
 

@@ -21,7 +21,6 @@ export interface BroadcastOptions {
 
 interface ClientState {
   socket: WebSocket;
-  cursor: number;
   timer: NodeJS.Timeout | null;
   closed: boolean;
 }
@@ -99,9 +98,16 @@ export function attachBroadcast(
       return;
     }
 
+    // Unified timeline: event i is due at simulated_at + timestamp_ms * pace,
+    // the same wall-clock moment for every client. A client joining late
+    // fast-forwards to the position corresponding to the elapsed time; one
+    // joining after the fight ended gets the whole log at once.
+    const startMs = fight.simulated_at !== null ? fight.simulated_at.getTime() : 0;
+    const sendAt = (ts: number): number => startMs + ts * pace;
+    const lastTs = events.length > 0 ? (events[events.length - 1]!.timestamp_ms ?? 0) : 0;
+
     const state: ClientState = {
       socket: ws,
-      cursor: 0,
       timer: null,
       closed: false,
     };
@@ -112,24 +118,41 @@ export function attachBroadcast(
     };
     ws.on('close', stop);
     ws.on('error', stop);
-    ws.send(JSON.stringify({ type: 'meta', fight_id: fightId, events_total: events.length }));
+
+    if (Date.now() >= sendAt(lastTs) && events.length > 0) {
+      // Late after the end: dump the full log immediately.
+      ws.send(JSON.stringify({ type: 'meta', fight_id: fightId, events_total: events.length, cursor: 0 }));
+      for (let i = 0; i < events.length; i++) {
+        ws.send(JSON.stringify({ type: 'event', index: i, event: events[i] }));
+      }
+      ws.send(JSON.stringify({ type: 'end' }));
+      ws.close(1000, 'replay finished');
+      return;
+    }
+
+    // Mid-fight join: skip everything that is already in the past. A small
+    // grace window keeps event 0 deliverable for a client connecting right
+    // at the anchor (scheduling jitter must not swallow the first event).
+    const joinSlack = 100;
+    let cursor = events.findIndex((e) => sendAt(e.timestamp_ms ?? 0) > Date.now() - joinSlack);
+    if (cursor < 0) cursor = events.length;
+
+    ws.send(JSON.stringify({ type: 'meta', fight_id: fightId, events_total: events.length, cursor }));
 
     const step = (): void => {
-      if (state.closed || state.cursor >= events.length) {
-        if (!state.closed) ws.send(JSON.stringify({ type: 'end' }));
+      if (state.closed) return;
+      if (cursor >= events.length) {
+        ws.send(JSON.stringify({ type: 'end' }));
         ws.close(1000, 'replay finished');
         return;
       }
-      const event = events[state.cursor]!;
-      ws.send(JSON.stringify({ type: 'event', index: state.cursor, event }));
-      state.cursor += 1;
-      const next = events[state.cursor];
-      // Unified pace: the same gap between events for every connected
-      // participant, regardless of join time.
-      const gap = next && event.timestamp_ms !== undefined && next.timestamp_ms !== undefined
-        ? Math.max(0, next.timestamp_ms - event.timestamp_ms)
-        : 100;
-      state.timer = setTimeout(step, Math.round(gap * pace));
+      ws.send(JSON.stringify({ type: 'event', index: cursor, event: events[cursor] }));
+      cursor += 1;
+      const next = events[cursor];
+      // Absolute schedule: the delay to the next event's unified wall-clock
+      // moment (a past-due event goes out immediately).
+      const delay = next ? Math.max(0, sendAt(next.timestamp_ms ?? 0) - Date.now()) : 50;
+      state.timer = setTimeout(step, delay);
     };
     step();
   }

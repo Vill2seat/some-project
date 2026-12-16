@@ -26,3 +26,33 @@ export async function getActiveEngineConfig(repo: Repo): Promise<EngineVersion> 
   await repo.ensureEngineVersion(DEFAULT_ENGINE_CONFIG.engine_version, DEFAULT_ENGINE_CONFIG);
   return { version: DEFAULT_ENGINE_CONFIG.engine_version, config: DEFAULT_ENGINE_CONFIG };
 }
+
+/**
+ * Engine config for a tournament's bouts: the snapshot pinned when the grid
+ * was drawn (scheduler_state `engine:<tournament_id>`), falling back to the
+ * active version (and pinning it) for grids created before the pin existed.
+ * Later changes of the active version never affect a running season.
+ */
+export async function getEngineConfigForTournament(
+  repo: Repo,
+  tournamentId: number,
+): Promise<EngineVersion> {
+  const snapshot = (await repo.getSchedulerState(`engine:${tournamentId}`)) as
+    | EngineVersion
+    | null;
+  if (
+    snapshot &&
+    typeof snapshot.version === 'number' &&
+    snapshot.config &&
+    typeof snapshot.config === 'object' &&
+    'rounds' in snapshot.config
+  ) {
+    return snapshot;
+  }
+  const active = await getActiveEngineConfig(repo);
+  await repo.upsertSchedulerState(`engine:${tournamentId}`, {
+    version: active.version,
+    config: active.config,
+  });
+  return active;
+}

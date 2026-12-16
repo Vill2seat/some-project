@@ -2,7 +2,7 @@ import type { Repo } from './repo.js';
 import { badRequest, conflict } from './errors.js';
 import { getActiveEngineConfig } from './engineConfigService.js';
 import { DEFAULT_TACTICS } from '@mma-league/engine';
-import { bracketRounds } from '../domain/bracket.js';
+import { bracketRounds, MAX_BRACKET } from '../domain/bracket.js';
 import {
   FIRST_ROUND_DAY,
   REG_CLOSE_DAY,
@@ -96,7 +96,11 @@ export interface TournamentDetailView extends TournamentView {
   total_rounds: number | null;
   /** True once the day-24 deadline has passed: tactics can no longer change. */
   tactics_locked: boolean;
-  /** The caller's current tactics, or null when not registered. */
+  /**
+   * The caller's tactics once they made their one explicit choice, or null
+   * when they are not registered or have not chosen yet (the registration
+   * pre-fill with DEFAULT_TACTICS is not exposed).
+   */
   my_tactics: unknown | null;
   champion: { id: number; name: string | null } | null;
   /** Hall of fame archive: every champion row, the current season included. */
@@ -179,7 +183,9 @@ export async function tournamentDetailView(
     bracket_size: tournament.bracket_size,
     total_rounds: tournament.bracket_size !== null ? bracketRounds(tournament.bracket_size) : null,
     tactics_locked: now.getUTCDate() > TACTICS_DEADLINE_DAY || tournament.state >= STATE_RUNNING,
-    my_tactics: myRegistration?.tactics ?? null,
+    // Only an explicit choice counts (see setTournamentTactics): the
+    // registration pre-fill stays invisible to the client.
+    my_tactics: myRegistration?.tactics_set ? myRegistration.tactics : null,
     champion: championId !== null ? { id: championId, name: nameById.get(championId) ?? null } : null,
     champions_history: championsHistory.map((c) => ({
       season_id: c.season,
@@ -211,11 +217,20 @@ export async function registerForTournament(
   const player = await repo.findPlayerByUserId(userId);
   if (!player) throw badRequest('no_character', 'Create a character first');
 
+  // Hard cap (lead decision after the audit): the grid can never exceed
+  // MAX_BRACKET, so registration stops at the 128th entrant instead of
+  // failing later at close time.
+  if ((await repo.countRegistrations(tournament.id)) >= MAX_BRACKET) {
+    throw conflict('tournament_full', 'Registration is full: the grid is complete');
+  }
+
   const registered = await repo.registerPlayer(
     tournament.id,
     player.id,
     tactics ?? DEFAULT_TACTICS,
     player.mmr,
+    // An explicit tactics payload at registration is the one choice.
+    tactics !== undefined,
   );
   return { registered, closesAt: tournament.reg_closes_at.toISOString() };
 }
@@ -236,11 +251,18 @@ export async function setTournamentTactics(
   }
   const player = await repo.findPlayerByUserId(userId);
   if (!player) throw badRequest('no_character', 'Create a character first');
-  const registered = (await repo.listRegistrations(tournament.id)).some(
+
+  // Tactics are chosen strictly once per tournament (docs/vision.md).
+  // A registration made with an explicit tactics payload counts as the
+  // choice; a default pre-fill does not (the player may still choose).
+  const registration = (await repo.listRegistrations(tournament.id)).find(
     (r) => r.player_id === player.id,
   );
-  if (!registered) {
+  if (!registration) {
     throw badRequest('not_registered', 'Register for the tournament first');
+  }
+  if (registration.tactics_set) {
+    throw conflict('tactics_already_set', 'Tactics were already chosen for this tournament');
   }
   await repo.updateRegistrationTactics(tournament.id, player.id, tactics);
 }

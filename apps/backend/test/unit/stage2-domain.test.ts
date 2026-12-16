@@ -48,13 +48,17 @@ describe('bot roster (vision 1.3: honest filler bots)', () => {
 });
 
 describe('nextPowerOfTwo', () => {
-  it('clamps to the allowed grid sizes', () => {
+  it('picks the allowed grid sizes and refuses overflow loudly', () => {
     expect(nextPowerOfTwo(1)).toBe(16);
     expect(nextPowerOfTwo(16)).toBe(16);
     expect(nextPowerOfTwo(17)).toBe(32);
     expect(nextPowerOfTwo(33)).toBe(64);
     expect(nextPowerOfTwo(65)).toBe(128);
-    expect(nextPowerOfTwo(500)).toBe(128);
+    expect(nextPowerOfTwo(128)).toBe(128);
+    // Audit fix: no silent clamping past MAX_BRACKET — entrants 129+ must
+    // never vanish from the grid, the close fails with bracket_overflow.
+    expect(() => nextPowerOfTwo(129)).toThrow(/bracket_overflow/);
+    expect(() => nextPowerOfTwo(500)).toThrow(/bracket_overflow/);
   });
 });
 

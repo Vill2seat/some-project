@@ -4,7 +4,7 @@ import type { AppConfig } from '../config.js';
 import type { Storage } from '../service/storage.js';
 import { authenticate } from './authenticate.js';
 import { createCharacter, type CreateCharacterInput } from '../service/playerService.js';
-import { getMe, eloLeaderboard } from '../service/meService.js';
+import { getMe, eloLeaderboard, winsLeaderboard, championsLeaderboard } from '../service/meService.js';
 import { executeDailyAction } from '../service/dailyActionService.js';
 import {
   createGym,
@@ -16,6 +16,7 @@ import {
   resolveInvite,
 } from '../service/gymService.js';
 import { statLabel } from '../domain/feedback.js';
+import { badRequest } from '../service/errors.js';
 import { trainingCategory, intensityLabel } from '../domain/trainingsCatalog.js';
 import type { StatKey } from '../domain/stats.js';
 
@@ -166,7 +167,14 @@ export async function gameRoutes(app: FastifyInstance, deps: Deps): Promise<void
     if (type === 'elo') {
       return { type, rows: await eloLeaderboard(deps.repo) };
     }
-    // wins/champions come from fights (stage 2); empty until then.
-    return { type, rows: [] };
+    if (type === 'wins') {
+      // Career wins in implemented tournament bouts (public results).
+      return { type, rows: await winsLeaderboard(deps.repo) };
+    }
+    if (type === 'champions') {
+      // Hall of fame from championships (season, defense counter).
+      return { type, rows: await championsLeaderboard(deps.repo) };
+    }
+    throw badRequest('invalid_type', 'type must be elo | wins | champions');
   });
 }

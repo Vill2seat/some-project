@@ -121,7 +121,7 @@ describe('POST /v1/tournament/register', () => {
       expect(new Date(body.tactics_deadline_at).getUTCDate()).toBe(24);
       expect(new Date(body.rounds_start_at).getUTCDate()).toBe(25);
       expect(body.bracket_size).toBeNull(); // grid is drawn at the hard close
-      expect(body.my_tactics).not.toBeNull(); // default tactics on registration
+      expect(body.my_tactics).toBeNull(); // registered, but has not chosen yet
       expect(body.tactics_locked).toBe(false);
       expect(body.bracket).toEqual([]);
 

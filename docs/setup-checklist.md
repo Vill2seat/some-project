@@ -48,9 +48,9 @@
 1. Инициализация монорепо: `apps/backend`, `apps/mobile`, `packages/engine`
 2. Пакет `engine`: seeded RNG, состояние боя, формулы из docs/balance.md,
    батч-симулятор + контрольные тесты баланса (CI)
-3. Миграции БД по docs/database.md (включая таблицы залов `gyms`/`gym_members`
-   — пустые до v1.2, см. Этап 8 в docs/roadmap.md) + сидинг `trainings`
-   и `engine_versions`
+3. Миграции БД по docs/database.md (включая таблицы залов `gyms`/`gym_members`/
+   `gym_invites` — базовая версия залов в MVP, расширение в v1.2 — Этап 8
+   docs/roadmap.md) + сидинг `trainings` и `engine_versions`
 4. Auth + профиль + `/v1/me`
 5. `/v1/daily-action` (без игровых лимитов, технический cooldown от скриптов),
    формулы прироста, спарринг, травмы (обычные и перегруз)

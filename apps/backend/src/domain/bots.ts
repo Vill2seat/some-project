@@ -1,4 +1,5 @@
 import { mulberry32 } from '@mma-league/engine';
+import { MAX_BRACKET } from './bracket.js';
 import {
   BACKGROUND_KEYS,
   BASE_STATS,
@@ -29,12 +30,17 @@ export interface BotDefinition {
   form: number;
 }
 
-/** Next power of two >= n, clamped to the allowed bracket range. */
+/**
+ * Next power of two >= n within the allowed bracket range. Refuses to grow
+ * past MAX_BRACKET: an overflow must be a loud error at close time, never a
+ * silently truncated grid (audit: participants 129+ used to vanish).
+ */
 export function nextPowerOfTwo(n: number): 16 | 32 | 64 | 128 {
   if (n <= 16) return 16;
   if (n <= 32) return 32;
   if (n <= 64) return 64;
-  return 128;
+  if (n <= MAX_BRACKET) return 128;
+  throw new Error(`bracket_overflow: ${n} entrants exceed the maximum grid of ${MAX_BRACKET}`);
 }
 
 /** Deterministic bot roster for a season: 128 entries covers any grid. */

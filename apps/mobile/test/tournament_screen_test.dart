@@ -33,6 +33,20 @@ void main() {
         backend.requestWhere((r) => r.path == '/v1/tournament/tactics');
     expect(tacticsRequest, isNotNull);
     expect(tacticsRequest!.body, contains('tactics'));
+
+    // After the pick the tiles are disabled (my_tactics is no longer null):
+    // the chosen one stays highlighted and a tap on another tile cannot
+    // fire a second PUT.
+    await tester.tap(find.text('Aggressive'));
+    await settle(tester);
+    await settle(tester);
+    expect(
+      backend.adapter.requests
+          .where((r) => r.path == '/v1/tournament/tactics')
+          .length,
+      1,
+    );
+    expect(find.text('Balanced'), findsOneWidget);
   });
 
   testWidgets('closed registration window → honest closed state',

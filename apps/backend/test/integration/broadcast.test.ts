@@ -41,6 +41,7 @@ const PORT = 10000 + (process.pid % 20000);
 interface Received {
   type: string;
   at: number;
+  [key: string]: unknown;
 }
 
 function streamUrl(fight: number, query = ''): string {
@@ -60,11 +61,48 @@ function collect(
       reject(new Error('broadcast did not finish in time'));
     }, 5000);
     ws.on('message', (raw) => {
-      messages.push({ type: (JSON.parse(String(raw)) as { type: string }).type, at: Date.now() });
+      const msg = JSON.parse(String(raw)) as Record<string, unknown>;
+      messages.push({ ...(msg as object), type: msg.type as string, at: Date.now() } as Received);
     });
     ws.on('close', (code) => {
       clearTimeout(fail);
       resolve({ messages, closeCode: code });
+    });
+    ws.on('error', (err) => {
+      clearTimeout(fail);
+      reject(err);
+    });
+  });
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+interface EventReceived {
+  index: number;
+  at: number;
+}
+
+/** Collect event messages (index + arrival time) until the server closes. */
+function collectWithEvents(
+  url: string,
+  headers: Record<string, string> = {},
+): Promise<{ events: EventReceived[]; closeCode: number }> {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(url, { headers });
+    const events: EventReceived[] = [];
+    const fail = setTimeout(() => {
+      ws.terminate();
+      reject(new Error('broadcast did not finish in time'));
+    }, 5000);
+    ws.on('message', (raw) => {
+      const msg = JSON.parse(String(raw)) as { type: string; index?: number };
+      if (msg.type === 'event') events.push({ index: msg.index!, at: Date.now() });
+    });
+    ws.on('close', (code) => {
+      clearTimeout(fail);
+      resolve({ events, closeCode: code });
     });
     ws.on('error', (err) => {
       clearTimeout(fail);
@@ -79,6 +117,7 @@ beforeAll(async () => {
   app = buildServer({ repo, config: cfg, storage, disableRateLimit: true });
   attachBroadcast(app, { repo, storage, pace: 1 });
   await app.listen({ port: PORT, host: '127.0.0.1' });
+  await app.ready();
   baseUrl = 'ws://127.0.0.1';
   void baseUrl;
 
@@ -135,7 +174,15 @@ afterAll(async () => {
 });
 
 describe('fight broadcast', () => {
-  it('replays the log to a participant at the pace of event timestamps', async () => {
+  /** Fresh anchor so a test connecting right away sees the whole replay. */
+  function resetAnchor(): Date {
+    const anchor = new Date();
+    repo.fights.get(fightId)!.simulated_at = anchor;
+    return anchor;
+  }
+
+  it('replays the log to a participant on the unified timeline', async () => {
+    const anchor = resetAnchor();
     const { messages, closeCode } = await collect(streamUrl(fightId), {
       authorization: `Bearer ${fighterAToken}`,
     });
@@ -146,22 +193,79 @@ describe('fight broadcast', () => {
     const events = messages.filter((m) => m.type === 'event');
     expect(events).toHaveLength(4);
 
-    // Every gap between consecutive events honours its scheduled duration
-    // (lower bound minus small scheduler slack) and is not flushed at once.
-    const gaps = [40, 70, 70];
-    for (let i = 0; i < gaps.length; i++) {
-      const observed = events[i + 1]!.at - events[i]!.at;
-      expect(observed).toBeGreaterThanOrEqual(gaps[i]! - 15);
-      expect(observed).toBeLessThan(gaps[i]! + 1000);
+    // Unified timeline: event i is delivered at anchor + timestamp_ms
+    // (lower bound minus small scheduler slack, generous upper bound).
+    const stamps = [0, 40, 110, 180];
+    for (let i = 0; i < stamps.length; i++) {
+      const sinceAnchor = events[i]!.at - anchor.getTime();
+      expect(sinceAnchor, `event ${i} delivery`).toBeGreaterThanOrEqual(stamps[i]! - 15);
+      expect(sinceAnchor, `event ${i} delivery`).toBeLessThan(stamps[i]! + 1000);
     }
+    // Not flushed at once: the spread covers most of the fight duration.
+    expect(events[3]!.at - events[0]!.at).toBeGreaterThanOrEqual(125);
   });
 
   it('gives the second participant the same unified replay', async () => {
+    resetAnchor();
     const { messages, closeCode } = await collect(streamUrl(fightId), {
       authorization: `Bearer ${fighterBToken}`,
     });
     expect(closeCode).toBe(1000);
     expect(messages.filter((m) => m.type === 'event')).toHaveLength(4);
+  });
+
+  it('a client joining mid-fight fast-forwards to the live position', async () => {
+    // Anchor 150 ms in the past: events at 0 and 40 ms are already history.
+    repo.fights.get(fightId)!.simulated_at = new Date(Date.now() - 150);
+    const { messages, closeCode } = await collect(streamUrl(fightId), {
+      authorization: `Bearer ${fighterAToken}`,
+    });
+    expect(closeCode).toBe(1000);
+    const meta = messages[0]! as unknown as { cursor: number };
+    expect(meta.cursor).toBeGreaterThanOrEqual(1); // skipped the past
+    const indexes = messages
+      .filter((m) => m.type === 'event')
+      .map((m) => (m as unknown as { index: number }).index);
+    // Only the events still in the future at join time were delivered.
+    expect(indexes.every((i) => i >= meta.cursor)).toBe(true);
+    expect(indexes).not.toContain(0);
+  });
+
+  it('two clients joining at different times see the same state at the same wall-clock moment', async () => {
+    resetAnchor();
+    // Client A joins immediately, client B 150 ms later (mid-fight, after
+    // the events at ts 0 and 40 ms are history).
+    const aPromise = collectWithEvents(streamUrl(fightId), {
+      authorization: `Bearer ${fighterAToken}`,
+    });
+    await sleep(150);
+    const bPromise = collectWithEvents(streamUrl(fightId), {
+      authorization: `Bearer ${fighterBToken}`,
+    });
+    const [a, b] = await Promise.all([aPromise, bPromise]);
+
+    // B joined late and missed the earliest events...
+    const aIndexes = a.events.map((e) => e.index);
+    const bIndexes = b.events.map((e) => e.index);
+    expect(bIndexes.length).toBeLessThan(aIndexes.length);
+    // ...but for every event B received, A received it at the same
+    // wall-clock moment (unified anchor, not per-connection pacing).
+    const aAt = new Map(a.events.map((e) => [e.index, e.at]));
+    for (const e of b.events) {
+      const diff = Math.abs(e.at - aAt.get(e.index)!);
+      expect(diff, `event ${e.index} wall-clock drift`).toBeLessThan(80);
+    }
+  });
+
+  it('a client joining after the end gets the whole log at once', async () => {
+    repo.fights.get(fightId)!.simulated_at = new Date(Date.now() - 10_000);
+    const started = Date.now();
+    const { messages, closeCode } = await collect(streamUrl(fightId), {
+      authorization: `Bearer ${fighterAToken}`,
+    });
+    expect(closeCode).toBe(1000);
+    expect(messages.filter((m) => m.type === 'event')).toHaveLength(4);
+    expect(Date.now() - started).toBeLessThan(1000); // no pacing
   });
 
   it('accepts the JWT from the query string (browser clients)', async () => {

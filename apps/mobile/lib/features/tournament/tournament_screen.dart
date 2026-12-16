@@ -292,9 +292,14 @@ class _TacticsBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    // One choice, ever: the server sends my_tactics only after the player
+    // picked it themselves and rejects re-submission with 409
+    // tactics_already_set. After the pick the tiles are disabled and the
+    // chosen one stays highlighted.
     final canPick =
         tournament.myRegistration == RegistrationState.registered &&
-            !tournament.tacticLocked;
+            !tournament.tacticLocked &&
+            tournament.myTactic == null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -101,6 +101,8 @@ export interface RegistrationRow {
   tournament_id: number;
   player_id: number;
   tactics: unknown; // tactics snapshot chosen at registration/deadline
+  /** True once the player made their one explicit tactics choice. */
+  tactics_set: boolean;
   seed_mmr: number;
   seed_number: number | null;
 }
@@ -312,6 +314,7 @@ export interface Repo {
     playerId: number,
     tactics: unknown,
     seedMmr: number,
+    tacticsSet?: boolean,
   ): Promise<boolean>; // false if already registered (idempotent)
   updateRegistrationTactics(tournamentId: number, playerId: number, tactics: unknown): Promise<void>;
   listRegistrations(tournamentId: number): Promise<RegistrationRow[]>;
@@ -369,4 +372,9 @@ export interface Repo {
   findChampionshipBySeason(season: number): Promise<{ player_id: number; defenses: number } | null>;
   incrementChampionshipDefenses(playerId: number): Promise<void>;
   listChampions(): Promise<{ player_id: number; name: string; season: number; defenses: number }[]>;
+  /**
+   * Wins leaderboard: victories in implemented bouts (both fighters present,
+   * no BYE walkovers), public career numbers only.
+   */
+  topPlayersByWins(limit: number): Promise<{ player_id: number; name: string; wins: number }[]>;
 }

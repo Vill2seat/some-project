@@ -140,6 +140,11 @@ void main() {
   group('tournament', () {
     test('view maps season, window, registration and tactic', () async {
       backend.tournamentRegistered = true;
+      final repo = RemoteTournamentRepository(client);
+      // my_tactics is null until the player picks — the server sends no
+      // pre-filled default anymore.
+      final beforePick = await repo.getCurrent();
+      expect(beforePick.myTactic, isNull);
       backend.myTactics = {
         'td_frequency': 0.45,
         'clinch_frequency': 0.35,
@@ -147,7 +152,6 @@ void main() {
         'sub_hunt': 0.1,
         'defensive': 0.1,
       };
-      final repo = RemoteTournamentRepository(client);
       final tournament = await repo.getCurrent();
 
       expect(tournament.title, 'Season 6/2025');
@@ -178,6 +182,12 @@ void main() {
           .requestWhere((r) => r.path == '/v1/tournament/tactics')!
           .body as Map<String, dynamic>;
       expect(body['tactics']['defensive'], closeTo(0.6, 0.001));
+      // The choice is one-shot: a re-submission is rejected 409.
+      await expectLater(
+        repo.setTactic(TournamentTactic.balanced),
+        throwsA(isA<ApiException>()
+            .having((e) => e.code, 'code', 'tactics_already_set')),
+      );
     });
   });
 

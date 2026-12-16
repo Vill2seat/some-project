@@ -556,6 +556,11 @@ class FakeMmaBackend {
     });
     r('PUT', '/v1/tournament/tactics', (request) async {
       if (!authorized(request)) return _unauthorized();
+      // The choice is one-shot: a re-submission is rejected.
+      if (myTactics != null) {
+        return const FakeResponse(409,
+            {'error': 'tactics_already_set', 'message': 'Already set'});
+      }
       final body = request.body as Map<String, dynamic>;
       myTactics = body['tactics'] as Map<String, dynamic>;
       return const FakeResponse(200, {'ok': true});

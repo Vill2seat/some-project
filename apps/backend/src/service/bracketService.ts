@@ -11,6 +11,7 @@ import { BACKGROUND_KEYS, TRAIT_IDS } from '../domain/stats.js';
 import { STATE_LOCKED, STATE_REGISTRATION } from './tournamentService.js';
 import { hashSeed } from '../domain/character.js';
 import { conflict } from './errors.js';
+import { getActiveEngineConfig } from './engineConfigService.js';
 import type { BracketCreatedPayload } from '../domain/notifications.js';
 import { bracketRounds } from '../domain/bracket.js';
 
@@ -50,10 +51,12 @@ export async function closeRegistrationAndSeed(
   }
 
   const humans = await repo.listRegistrations(tournament.id);
-  const bracketSize = nextPowerOfTwo(Math.max(humans.length, MIN_BRACKET));
-  if (bracketSize > MAX_BRACKET) {
-    throw conflict('bracket_overflow', 'More entrants than the maximum grid');
+  // Loud overflow rejection at close time: registrations stay in the DB
+  // untouched so no entrant is lost and the admin can resolve the season.
+  if (humans.length > MAX_BRACKET) {
+    throw conflict('bracket_overflow', `Too many entrants (${humans.length}) for the maximum grid of ${MAX_BRACKET}`);
   }
+  const bracketSize = nextPowerOfTwo(Math.max(humans.length, MIN_BRACKET));
 
   // Filler bots (vision 1.3): deterministic roster for the season, honest
   // beginner stats, no user accounts.
@@ -99,6 +102,15 @@ export async function closeRegistrationAndSeed(
   }
 
   await repo.updateTournamentState(tournament.id, STATE_LOCKED, { bracket_size: bracketSize });
+
+  // Pin the engine version at grid time: every bout of this season runs on
+  // exactly the config active at close (audit: a mid-season version switch
+  // must never mix engine versions across rounds of the same season).
+  const engine = await getActiveEngineConfig(repo);
+  await repo.upsertSchedulerState(`engine:${tournament.id}`, {
+    version: engine.version,
+    config: engine.config,
+  });
 
   // bracket_created (fixed payload schema, domain/notifications.ts): the
   // grid is drawn, every registered human learns the size and round count.

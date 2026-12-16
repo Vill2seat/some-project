@@ -2,7 +2,7 @@ import type { Repo, TournamentRow } from './repo.js';
 import type { AppConfig } from '../config.js';
 import type { Storage } from './storage.js';
 import { runBracketFight, type SimulatedFight } from './fightRunner.js';
-import { getActiveEngineConfig } from './engineConfigService.js';
+import { getEngineConfigForTournament } from './engineConfigService.js';
 import {
   STATE_FINISHED,
   STATE_LOCKED,
@@ -183,7 +183,9 @@ async function runRound(
 ): Promise<void> {
   const repo = deps.repo;
   const total = totalRoundsOf(tournament);
-  const engine = await getActiveEngineConfig(repo);
+  // Pinned at grid time (bracketService): a mid-season switch of the active
+  // engine version never mixes versions across this season's bouts.
+  const engine = await getEngineConfigForTournament(repo, tournament.id);
   const brackets = await repo.listBrackets(tournament.id, round);
 
   for (const bracket of brackets) {

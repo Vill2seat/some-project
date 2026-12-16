@@ -628,6 +628,7 @@ export class MemoryRepo implements Repo {
     playerId: number,
     tactics: unknown,
     seedMmr: number,
+    tacticsSet = false,
   ): Promise<boolean> {
     const key = `${tournamentId}:${playerId}`;
     if (this.registrations.has(key)) return false;
@@ -635,6 +636,7 @@ export class MemoryRepo implements Repo {
       tournament_id: tournamentId,
       player_id: playerId,
       tactics,
+      tactics_set: tacticsSet,
       seed_mmr: seedMmr,
       seed_number: null,
     });
@@ -647,7 +649,10 @@ export class MemoryRepo implements Repo {
     tactics: unknown,
   ): Promise<void> {
     const reg = this.registrations.get(`${tournamentId}:${playerId}`);
-    if (reg) reg.tactics = tactics;
+    if (reg) {
+      reg.tactics = tactics;
+      reg.tactics_set = true;
+    }
   }
 
   async listRegistrations(tournamentId: number): Promise<RegistrationRow[]> {
@@ -816,5 +821,18 @@ export class MemoryRepo implements Repo {
       });
     }
     return out.sort((a, b) => b.season - a.season);
+  }
+
+  async topPlayersByWins(limit: number): Promise<{ player_id: number; name: string; wins: number }[]> {
+    // Wins in implemented bouts only: both fighters present, no BYE walkover.
+    const wins = new Map<number, number>();
+    for (const b of this.brackets) {
+      if (b.is_bye || b.player_a === null || b.player_b === null || b.winner_id === null) continue;
+      wins.set(b.winner_id, (wins.get(b.winner_id) ?? 0) + 1);
+    }
+    return [...wins.entries()]
+      .map(([playerId, w]) => ({ player_id: playerId, name: this.players.get(playerId)?.name ?? 'unknown', wins: w }))
+      .sort((a, b) => b.wins - a.wins || a.name.localeCompare(b.name))
+      .slice(0, limit);
   }
 }

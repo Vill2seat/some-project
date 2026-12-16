@@ -215,7 +215,7 @@ CREATE TABLE brackets (
     player_a       BIGINT REFERENCES players(id),  -- NULL = TBD или BYE
     player_b       BIGINT REFERENCES players(id),
     winner_id      BIGINT REFERENCES players(id),
-    is_bye         BOOLEAN NOT NULL DEFAULT false,
+    is_bye         BOOLEAN NOT NULL DEFAULT false, -- fallback: слот без участника (боты-заполнители исчерпаны)
     is_title_fight BOOLEAN NOT NULL DEFAULT false, -- чемпион защищает пояс
     status         SMALLINT NOT NULL DEFAULT 0,    -- 0 pending, 1 simulated, 2 walkover
     fight_id       BIGINT,

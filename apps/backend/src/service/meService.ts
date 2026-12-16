@@ -142,5 +142,38 @@ export async function eloLeaderboard(repo: Repo, limit = 50): Promise<Leaderboar
   return top.map((r, i) => ({ position: i + 1, name: r.name, mmr: r.mmr }));
 }
 
+export interface WinsLeaderboardRow {
+  position: number;
+  player_id: number;
+  name: string;
+  wins: number;
+}
+
+/** Career wins from implemented bouts — public results, never body stats. */
+export async function winsLeaderboard(repo: Repo, limit = 50): Promise<WinsLeaderboardRow[]> {
+  const top = await repo.topPlayersByWins(limit);
+  return top.map((r, i) => ({ position: i + 1, player_id: r.player_id, name: r.name, wins: r.wins }));
+}
+
+export interface ChampionsLeaderboardRow {
+  position: number;
+  season: number;
+  player_id: number;
+  name: string;
+  defenses: number;
+}
+
+/** Hall of fame: every champion, newest season first (vision 1.3). */
+export async function championsLeaderboard(repo: Repo, limit = 50): Promise<ChampionsLeaderboardRow[]> {
+  const rows = await repo.listChampions();
+  return rows.slice(0, limit).map((r, i) => ({
+    position: i + 1,
+    season: r.season,
+    player_id: r.player_id,
+    name: r.name,
+    defenses: r.defenses,
+  }));
+}
+
 /** Activity level helper re-export for gyms leaderboard route. */
 export type { ActivityLevel };
