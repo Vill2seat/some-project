@@ -167,6 +167,17 @@ CREATE INDEX idx_gym_members_gym ON gym_members (gym_id, role);
 -- связь игрока с залом (добавляется после создания gyms)
 ALTER TABLE players ADD COLUMN gym_id BIGINT REFERENCES gyms(id);
 
+-- инвайт-коды залов: владелец генерирует код, новый участник вступает по коду
+CREATE TABLE gym_invites (
+    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    gym_id     BIGINT NOT NULL REFERENCES gyms(id) ON DELETE CASCADE,
+    code       TEXT NOT NULL UNIQUE,
+    created_by BIGINT NOT NULL REFERENCES players(id),
+    used_by    BIGINT REFERENCES players(id),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_gym_invites_gym ON gym_invites (gym_id);
+
 
 -- ============ ТУРНИРЫ ============
 
@@ -226,7 +237,7 @@ CREATE TABLE fights (
     tactics_snapshot JSONB NOT NULL,
     engine_version   INT NOT NULL,
     engine_seed      BIGINT NOT NULL,
-    result           JSONB,                        -- {method, winner, rounds, hp, pts, stats}
+    result           JSONB,                        -- {method, winner, rounds, hp_a, hp_b, st_a, st_b} — vitals кумулятивные, шкала 0..100
     events_url       TEXT,                         -- полный лог событий в S3
     simulated_at     TIMESTAMPTZ,
     created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -262,7 +273,7 @@ CREATE TABLE currency_ledger (                     -- append-only, источн�
     player_id  BIGINT NOT NULL,
     currency   SMALLINT NOT NULL,                    -- 1 soft, 2 hard
     delta      INT NOT NULL,
-    reason     SMALLINT NOT NULL,                    -- 1 win_reward, 2 daily_bonus, 3 gym_fee, 4 admin...
+    reason     SMALLINT NOT NULL,                    -- 1 win_reward, 2 daily_bonus, 3 gym_fee, 4 system_grant
     ref_id     BIGINT,                               -- fight_id / order_id
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -296,7 +307,51 @@ CREATE TABLE audit_log (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (id, created_at)
 ) PARTITION BY RANGE (created_at);
+
+-- сохранённые ответы daily-action: повтор с тем же Idempotency-Key
+-- возвращает сохранённый ответ, гонка закрывается SELECT FOR UPDATE на игрока
+CREATE TABLE idempotency_keys (
+    id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    player_id    BIGINT NOT NULL,
+    endpoint     TEXT NOT NULL,
+    idem_key     TEXT NOT NULL,
+    status_code  INT NOT NULL,
+    response     JSONB NOT NULL,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (player_id, endpoint, idem_key)
+);
+
+-- ============ ЭТАП 2: УВЕДОМЛЕНИЯ И ТИТУЛЫ ============
+
+-- функциональные in-app уведомления (tech-stack 2.6): только факты фаз и
+-- результатов, никаких пушей-напоминаний (vision §1.2)
+CREATE TABLE notifications (
+    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type       TEXT NOT NULL,             -- fight_result, bracket_created, champion, tournament_finished
+    payload    JSONB NOT NULL,
+    read_at    TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_notifications_user ON notifications (user_id, created_at DESC);
+
+-- пояс по сезонам + зал славы (vision 1.3):defense-счётчик и архив чемпионов
+CREATE TABLE championships (
+    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    player_id  BIGINT NOT NULL REFERENCES players(id),
+    season     INT NOT NULL,
+    defenses   INT NOT NULL DEFAULT 0,     -- успешные защиты титула
+    won_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (season)
+);
+CREATE INDEX idx_championships_player ON championships (player_id);
 ```
+
+Примечания этапа 2 к таблицам выше: `players.user_id` стал nullable и
+добавлен `players.is_bot BOOLEAN NOT NULL DEFAULT false` — боты-заполнители
+сетки (vision 1.3) — игроки без аккаунтов. `engine_versions` сидируется кодом
+(engineConfigService при старте создаёт активную версию 1 = конфиг
+packages/engine), поэтому конфиг в БД всегда зеркалит реальный пакет движка.
 
 ## Ключевые решения
 
@@ -312,10 +367,17 @@ CREATE TABLE audit_log (
 - `brackets`: отдельные индексы на `player_a` и `player_b` — PostgreSQL не
   использует один btree для обеих колонок в OR-запросах.
 - `engine_versions.active UNIQUE partial` — активная версия конфига ровно одна.
+  Правило версионирования движка: **аддитивные опциональные поля конфига не
+  меняют версию** (движок имеет дефолты), **смена семантики существующих
+  полей или формул — новая версия**. Старые бои никогда не переигрываются:
+  `stats_snapshot + engine_version + engine_seed` фиксируют результат навсегда.
 - `player_stats.potential` и числовые статы **не отдаются клиенту вообще**
   (vision §1.2): API маппит их в качественные дескрипторы на сервере. Клиенту
   доступны только результаты и статистика боёв, рейтинг, рекорды.
 - `wallets` — кэш, `currency_ledger` — истина; баланс всегда можно сверить.
+- Виталы (hp/stamina) в wire-контракте — кумулятивные, шкала 0..100 — и в
+  событиях лога, и в `fights.result`. Клиент конвертирует 0..100 → 0..1 в
+  одной точке (`mappers.dart`), сервер никаких других единиц не отдаёт.
 - `gyms`/`gym_members` — MVP (базовая версия: создание, инвайты, бонус по
   активности, специализация). `players.gym_id` добавляется ALTER'ом после
   `gyms` (прямой forward-reference в CREATE не сделать).
