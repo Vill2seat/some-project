@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Repo } from '../service/repo.js';
 import type { AppConfig } from '../config.js';
@@ -11,6 +12,17 @@ import {
 } from '../service/tournamentService.js';
 import { authenticate } from './authenticate.js';
 import { badRequest, forbidden, notFound, serviceUnavailable } from '../service/errors.js';
+
+/**
+ * Constant-time admin key check. Both sides are reduced to SHA-256 digests
+ * so timingSafeEqual always gets equal-length buffers; a wrong-length guess
+ * is denied the same way as any other wrong key (no length oracle).
+ */
+function adminKeyMatches(presented: string, expected: string): boolean {
+  const digest = (value: string): Buffer =>
+    createHash('sha256').update(value, 'utf8').digest();
+  return timingSafeEqual(digest(presented), digest(expected));
+}
 
 /**
  * Season surface: tournament info/registration/tactics, finished-fight
@@ -116,7 +128,7 @@ export async function seasonRoutes(app: FastifyInstance, deps: SeasonDeps): Prom
     if (!deps.config.adminKey) {
       throw serviceUnavailable('admin_disabled', 'ADMIN_KEY is not configured');
     }
-    if (typeof key !== 'string' || key !== deps.config.adminKey) {
+    if (typeof key !== 'string' || !adminKeyMatches(key, deps.config.adminKey)) {
       throw forbidden('invalid_admin_key', 'Admin key required');
     }
     const body = (request.body ?? {}) as { action?: string };

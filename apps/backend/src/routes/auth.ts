@@ -20,7 +20,15 @@ export function signAccessToken(app: FastifyInstance, config: AppConfig, userId:
 }
 
 export async function authRoutes(app: FastifyInstance, deps: AuthDeps): Promise<void> {
-  app.post('/v1/auth/register', async (request, reply) => {
+  // Auth endpoints are the brute-force surface: each gets a much tighter
+  // per-IP budget than the game routes (technical shield, not a gameplay
+  // rule). Ignored when the rate-limit plugin is not registered (tests).
+  const authLimit = {
+    config: {
+      rateLimit: { max: deps.config.authRateLimitMaxPerMinute, timeWindow: '1 minute' },
+    },
+  };
+  app.post('/v1/auth/register', authLimit, async (request, reply) => {
     const body = (request.body ?? {}) as AuthInput;
     const result = await register(deps.repo, deps.config, body);
     const payload: AuthTokenResult = {
@@ -30,7 +38,7 @@ export async function authRoutes(app: FastifyInstance, deps: AuthDeps): Promise<
     return reply.code(201).send(payload);
   });
 
-  app.post('/v1/auth/login', async (request, reply) => {
+  app.post('/v1/auth/login', authLimit, async (request, reply) => {
     const body = (request.body ?? {}) as AuthInput;
     const result = await login(deps.repo, deps.config, body);
     const payload: AuthTokenResult = {
@@ -40,7 +48,7 @@ export async function authRoutes(app: FastifyInstance, deps: AuthDeps): Promise<
     return reply.code(200).send(payload);
   });
 
-  app.post('/v1/auth/refresh', async (request, reply) => {
+  app.post('/v1/auth/refresh', authLimit, async (request, reply) => {
     const body = (request.body ?? {}) as { refresh_token?: string };
     if (!body.refresh_token) {
       throw badRequest('invalid_refresh_token', 'refresh_token is required');
@@ -53,7 +61,7 @@ export async function authRoutes(app: FastifyInstance, deps: AuthDeps): Promise<
     return reply.code(200).send(payload);
   });
 
-  app.post('/v1/auth/logout', async (request, reply) => {
+  app.post('/v1/auth/logout', authLimit, async (request, reply) => {
     const body = (request.body ?? {}) as { refresh_token?: string };
     if (!body.refresh_token) {
       throw badRequest('invalid_refresh_token', 'refresh_token is required');

@@ -1,0 +1,56 @@
+# Production-like stack: postgres + redis + backend image with migrations
+# applied at container start (see Dockerfile CMD). Secrets come from the
+# environment (or an .env file next to this compose file) — in production
+# NODE_ENV=production the backend refuses to boot without
+# JWT_SECRET / RNG_SALT / CORS_ORIGIN (fail-fast in src/config.ts).
+#
+#   docker compose -f apps/backend/docker-compose.prod.yml up -d --build
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mma}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mma}
+      POSTGRES_DB: ${POSTGRES_DB:-mma}
+    volumes:
+      - pgdata_prod:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-mma} -d ${POSTGRES_DB:-mma}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ../..
+      dockerfile: apps/backend/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      # Database points at the compose-internal postgres service.
+      DATABASE_URL: postgres://${POSTGRES_USER:-mma}:${POSTGRES_PASSWORD:-mma}@postgres:5432/${POSTGRES_DB:-mma}
+      REDIS_URL: redis://redis:6379
+      # Required in production (fail-fast): set real values in the env.
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      RNG_SALT: ${RNG_SALT:?RNG_SALT is required}
+      CORS_ORIGIN: ${CORS_ORIGIN:?CORS_ORIGIN is required}
+      ADMIN_KEY: ${ADMIN_KEY:-}
+    ports:
+      - '${PORT:-3000}:3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  pgdata_prod:

@@ -76,6 +76,20 @@ export function buildServer(options: BuildServerOptions): FastifyInstance {
       });
       return;
     }
+    // Plugin errors (e.g. @fastify/rate-limit 429) carry a statusCode but
+    // are not ApiError: honor the status, keep the message generic so no
+    // internals leak into the response.
+    const status = (error as { statusCode?: number }).statusCode;
+    if (typeof status === 'number' && status >= 400 && status < 500) {
+      void reply.code(status).send({
+        error: status === 429 ? 'rate_limited' : 'request_rejected',
+        message:
+          status === 429
+            ? 'Too many requests, slow down'
+            : 'Request rejected',
+      });
+      return;
+    }
     // Server-side log only; never leaks into API responses.
     console.error(error);
     void reply.code(500).send({ error: 'internal', message: 'Internal server error' });

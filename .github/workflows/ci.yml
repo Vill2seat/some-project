@@ -74,3 +74,26 @@ jobs:
           DATABASE_URL: postgres://mma:mma@localhost:5432/mma
           REDIS_URL: redis://localhost:6379/0
         run: npm test
+
+  # Mobile client: static analysis and widget/unit tests.
+  flutter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: stable
+          channel: stable
+
+      - name: Pub get
+        working-directory: apps/mobile
+        run: flutter pub get
+
+      - name: Analyze
+        working-directory: apps/mobile
+        run: flutter analyze
+
+      - name: Test
+        working-directory: apps/mobile
+        run: flutter test
