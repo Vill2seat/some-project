@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  lint-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      - name: Unit tests and balance regression shield
+        run: npm test
+
+  # Ephemeral PostgreSQL service so the pg integration suite never touches a
+  # shared dev database (stage 2 decision).
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: mma
+          POSTGRES_PASSWORD: mma
+          POSTGRES_DB: mma
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mma"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Integration tests (real PostgreSQL + Redis)
+        env:
+          DATABASE_URL: postgres://mma:mma@localhost:5432/mma
+          REDIS_URL: redis://localhost:6379/0
+        run: npm test

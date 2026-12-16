@@ -1,0 +1,29 @@
+name: mma_league
+description: MMA League mobile client — asynchronous MMA career game.
+publish_to: "none"
+version: 0.1.0
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: any
+  flutter_riverpod: ^2.5.1
+  web_socket_channel: ^3.0.1
+  dio: ^5.11.1
+  flutter_secure_storage: ^10.3.4
+  uuid: ^4.7.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  stream_channel: ^2.1.2
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  generate: true

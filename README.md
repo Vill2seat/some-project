@@ -16,7 +16,28 @@
 | [docs/roadmap.md](docs/roadmap.md) | Этапы разработки, вехи, команда, стоимость |
 | [docs/setup-checklist.md](docs/setup-checklist.md) | Что нужно для старта разработки: аккаунты, сервисы, лицензии, env |
 
+## Структура репозитория
+
+```
+packages/engine   Fight Engine: детерминированная симуляция боя (чистая функция, seeded RNG)
+apps/backend      Game API (Этап 0 — health-заглушка, Этап 1 — реальный backend)
+apps/mobile       Flutter-клиент (заглушка, Этап 3)
+docs/             Источник истины: vision, tech-stack, database, balance, roadmap
+```
+
+## Команды
+
+```
+npm install          # установка
+npm run lint         # ESLint
+npm run build        # сборка всех workspaces
+npm test             # unit-тесты + контрольные симуляции баланса (регресс-щит)
+npm run sim          # CLI-симулятор: 10 000 боёв на сценарий, сводная таблица
+```
+
 ## Статус
 
-Проект на стадии проектирования. Код не начат. Точка входа в контекст —
-`docs/vision.md`, технические решения зафиксированы в `docs/tech-stack.md`.
+Этап 0 (урезанный, без дизайна): скелет монорепо + Fight Engine в
+`packages/engine` под тестами. Контрольные коридоры винрейтов
+(docs/balance.md §4.6) гоняются в CI и падают при выходе за границы.
+Дальше — Этап 1 (Backend Core).

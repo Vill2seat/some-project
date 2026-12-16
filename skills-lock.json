@@ -1,0 +1,145 @@
+{
+  "skills": {
+    "android-review": {
+      "commit": "d5ca297b2ff6755856b43c1bc3120f000e6d099f",
+      "computedHash": "505c51cc16b054065b812f39ebbf13dc46c5536dbcb9603eecc97805682d79e4",
+      "skillPath": "plugins/pdw-android-dev-tools/skills/android-review/SKILL.md",
+      "source": "ingpdw/pdw-android-dev-tool",
+      "sourceType": "github"
+    },
+    "fastify-best-practices": {
+      "commit": "3a0074d0e7b404a57990e9270bf4ddbe787823fb",
+      "computedHash": "1e47aea2fa16ccb263e95202224d5d50cf7c782ddffa1fe1be40b98a2bd1e815",
+      "skillPath": "skills/fastify/SKILL.md",
+      "source": "mcollina/skills",
+      "sourceType": "github"
+    },
+    "figma-to-code": {
+      "commit": "db4dd285721130a1cbe63ab5680cef26fc49c6d6",
+      "computedHash": "ca86336d64af1f235da4509984d78fb8b89b970bed13a6c755b4bb2a69078c0f",
+      "skillPath": "SKILL.md",
+      "source": "bybit-exchange/figma-to-code",
+      "sourceType": "github"
+    },
+    "flutter-animations": {
+      "commit": "2fb67e384c6d91f32025bd96400d33b73f21bdc7",
+      "computedHash": "8dbaafa7cf75772b389d2ee2560c772378b72e1e50bd53eced99dc93912fe7fb",
+      "skillPath": "flutter-animations/SKILL.md",
+      "source": "MADTeacher/mad-agents-skills",
+      "sourceType": "github"
+    },
+    "flutter-mobile-app-development": {
+      "commit": "8f38af2bc97131c0566178d428e5068535afa65b",
+      "computedHash": "160953b37a100feb2630cc9ac08a351784aa09194c20f8062b6e1a4a2eea5723",
+      "skillPath": "skills/flutter-mobile-app-development/SKILL.md",
+      "source": "shammarafzal/claude-flutter-mobile-app-development-skill",
+      "sourceType": "github"
+    },
+    "game-development": {
+      "commit": "83597134ba8ff59838270f94d7ac7282ffa3b54d",
+      "computedHash": "0a4a4d5ffba3d5ef71e2e12519b785075bf3ce64ed4f3cd42ff1900a7265dab3",
+      "skillPath": "skills/01-by-domain/game-development/SKILL.md",
+      "source": "dylantarre/animation-principles",
+      "sourceType": "github"
+    },
+    "image-to-code": {
+      "commit": "a23b2a34d55db8ffc1159d877993c630c1f55f5f",
+      "computedHash": "38e0ff6ee190ac379d4fc0e040a4579842dfcaa03c43b6d6ddc4bc58dec8e5af",
+      "skillPath": "skills/image-to-code-skill/SKILL.md",
+      "source": "nexu-io/open-design",
+      "sourceType": "github"
+    },
+    "jetpack-compose-performance": {
+      "commit": "be1f7881aa19e20341208930ef7527eaca102d83",
+      "computedHash": "22e1854b3bd77e3619c1ccc72137bc13b338b474839e8e81409707933411b61a",
+      "skillPath": "jetpack-compose/jetpack-compose-performance/SKILL.md",
+      "source": "android/skills",
+      "sourceType": "github"
+    },
+    "mobile-app-development": {
+      "commit": "9700f6b3727569f303124b904626358912357d5b",
+      "computedHash": "8f810313caf201e5db33f5901de1edc17549c5da255c8e2413c61c779e98be8a",
+      "skillPath": "skills/mobile-app-development/SKILL.md",
+      "source": "rahul-3-real/skills",
+      "sourceType": "github"
+    },
+    "mobile-security-coder": {
+      "commit": "65ee05ebada115b56f09981271188e5a31868344",
+      "computedHash": "2f34a5446fd2160ecd8e086efe0f373cfe740e58e3c4c84b5714b584705c777b",
+      "skillPath": "skills/mobile-security-coder/SKILL.md",
+      "source": "sickn33/agentic-awesome-skills",
+      "sourceType": "github"
+    },
+    "nestjs-best-practices": {
+      "commit": "3986e0cede33958e000f959031cbee0cd83c2941",
+      "computedHash": "15dfabf74412bab8e6232cbe111b56048aac496d2f151a08995f305475d82fad",
+      "skillPath": "skills/nestjs-best-practices/SKILL.md",
+      "source": "Kadajett/agent-nestjs-skills",
+      "sourceType": "github"
+    },
+    "postgresql-best-practices": {
+      "commit": "b10cde4de34568635468280fe3ac6ce4ba9f50e2",
+      "computedHash": "4b4a87152b2ab4cc4d9f7725f14c1d745646d14431971316e9858cfea4c4eb62",
+      "skillPath": "plugin/skills/postgresql-best-practices/SKILL.md",
+      "source": "microsoft/postgres-skills",
+      "sourceType": "github"
+    },
+    "postgresql-optimization": {
+      "commit": "09282f29d6d8c7d54a4b503fb9aa02b606f49cf4",
+      "computedHash": "1a73e6ec361ca3841d488983c42ed41699c51904682cd0b0c6b8a2b8423eb9fe",
+      "skillPath": "skills/postgresql-optimization/SKILL.md",
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
+    },
+    "postgresql-table-design": {
+      "commit": "ec7a90c03fcb6a453bf79e14de611b23d04c1c53",
+      "computedHash": "c2d9f4b5037b4320be0cc2489eeb287d3147477ae1f48b33f5f897e2c562ed06",
+      "skillPath": "plugins/database-design/skills/postgresql-table-design/SKILL.md",
+      "source": "wshobson/agents",
+      "sourceType": "github"
+    },
+    "rive-interactive": {
+      "commit": "1da73febff0c3e1dfefc07f8a5ef8f7d1dfdb6cd",
+      "computedHash": "209caf217ba29fc4dce30abdf1b71252ea4781040bdf17d9121923adf759eb2f",
+      "skillPath": ".claude/skills/rive-interactive/SKILL.md",
+      "source": "freshtechbro/claudedesignskills",
+      "sourceType": "github"
+    },
+    "systematic-debugging": {
+      "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
+      "computedHash": "14693affd1af7c3c480d49856f25f3315dd19c418d9ec554da4890f533825153",
+      "skillPath": "skills/systematic-debugging/SKILL.md",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
+    "tdd": {
+      "commit": "4cf254eb8ad1036500595515332f8b3030c25cce",
+      "computedHash": "bffd3030bb0bf970d839dbff3e643492a45932d2a33e61edc8f193f4f69159a1",
+      "skillPath": "skills/engineering/tdd/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "ui-ux-pro-max": {
+      "commit": "220148514edcea428b28176f25f9b5e47c702db2",
+      "computedHash": "1c297cff32187c23b6e4717b8abbec197739b4bac36256ce97afba782a0a5e5f",
+      "skillPath": ".claude/skills/ui-ux-pro-max/SKILL.md",
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github"
+    },
+    "verification-before-completion": {
+      "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
+      "computedHash": "09b0e3a4689c1c38a3b8fc6ef57a1d4165aa33c0013d546dbde9dd348941a319",
+      "skillPath": "skills/verification-before-completion/SKILL.md",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
+    "websocket-realtime-builder": {
+      "commit": "79ea6af485698b31060b63f0066f712560757b29",
+      "computedHash": "68c0d589317053c7d585fc9b6c10c52d9d973aac3e88f9bb52c033e66d9926e9",
+      "skillPath": "backend/websocket-realtime-builder/SKILL.md",
+      "source": "patricio0312rev/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
